@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Tarayıcıda çalışan ücretsiz 3D baskı fiyat hesaplayıcı. .gcode ve dilimlenmiş .3mf dosyalarından süre ve filament gramajını okur, maliyet, kâr ve KDV hesabı yapar.">
+  <meta name="author" content="Mgksoft">
+  <title>3D Baskı Fiyat Hesaplayıcı | Mgksoft</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --text: #0f172a;
+      --muted: #556275;
+      --border: #dde3ec;
+      --primary: #0f766e;
+      --primary-hover: #0d5f59;
+      --primary-soft: #e6f4f2;
+      --accent: #1d4ed8;
+      --profit-bg: #ecfdf5;
+      --profit-text: #065f46;
+      --profit-border: #a7f3d0;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+      --radius: 14px;
+      --shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+      --c-filament: #0f766e;
+      --c-electric: #f59e0b;
+      --c-machine: #3b82f6;
+      --c-fire: #ef4444;
+      --c-labor: #8b5cf6;
+      --c-extra: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header.app-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .brand-badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid #b8dfd9;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    footer.app-footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    footer.app-footer strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    footer.app-footer a {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    footer.app-footer a:hover {
+      text-decoration: underline;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 750;
+      letter-spacing: -0.02em;
+    }
+
+    .title-group p {
+      margin: 4px 0 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border-radius: 10px;
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+    }
+
+    button:hover {
+      background: var(--surface-soft);
+      border-color: #c2ccd9;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    button.btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    button.btn-ghost {
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    .inputs-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      background: var(--surface-soft);
+      padding: 20px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus-visible,
+    .dropzone.is-dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      outline: none;
+    }
+
+    .dropzone-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .dropzone-sub {
+      margin-top: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .drop-status {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+
+    .drop-status.ok {
+      display: block;
+      background: var(--profit-bg);
+      color: var(--profit-text);
+      border: 1px solid var(--profit-border);
+    }
+
+    .drop-status.err {
+      display: block;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+
+    .drop-status.info {
+      display: block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #b8dfd9;
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text);
+    }
+
+    .section-tag {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: #273449;
+    }
+
+    .field small {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      font-family: inherit;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    select:focus {
+      background: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);
+    }
+
+    .input-suffix {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-suffix input {
+      padding-right: 48px;
+    }
+
+    .input-suffix span {
+      position: absolute;
+      right: 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .chip {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    details.mini-helper {
+      margin-top: 12px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: var(--surface-soft);
+    }
+
+    details.mini-helper summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--primary);
+      user-select: none;
+    }
+
+    .helper-body {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .note {
+      margin-top: 10px;
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .summary-card {
+      position: sticky;
+      top: 18px;
+    }
+
+    .hero-price {
+      background: linear-gradient(135deg, #0f766e, #115e59);
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 12px;
+    }
+
+    .hero-label {
+      font-size: 0.82rem;
+      opacity: 0.9;
+    }
+
+    .hero-value {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hero-sub {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      opacity: 0.92;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      padding-top: 8px;
+    }
+
+    .profit-box {
+      background: var(--profit-bg);
+      border: 1px solid var(--profit-border);
+      color: var(--profit-text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .profit-box .label {
+      font-size: 0.83rem;
+      font-weight: 600;
+    }
+
+    .profit-box .value {
+      font-size: 1.28rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .profit-box .sub {
+      font-size: 0.76rem;
+      opacity: 0.85;
+      text-align: right;
+    }
+
+    .warn-box {
+      display: none;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      border: 1px solid #fcd34d;
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.8rem;
+      margin-bottom: 12px;
+    }
+
+    .bar-wrap {
+      margin-bottom: 14px;
+    }
+
+    .bar-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .stacked-bar {
+      height: 12px;
+      width: 100%;
+      background: #e5eaf1;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .seg {
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+
+    .seg-filament { background: var(--c-filament); }
+    .seg-electric { background: var(--c-electric); }
+    .seg-machine { background: var(--c-machine); }
+    .seg-fire { background: var(--c-fire); }
+    .seg-labor { background: var(--c-labor); }
+    .seg-extra { background: var(--c-extra); }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-top: 7px;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .breakdown {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+    }
+
+    .breakdown li {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      padding: 4px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .breakdown li .item-sub {
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 400;
+      margin-left: 4px;
+    }
+
+    .breakdown li.divider {
+      border-top: 1px solid var(--border);
+      padding-top: 9px;
+      margin-top: 4px;
+      font-weight: 700;
+    }
+
+    .breakdown li.muted-row {
+      color: var(--muted);
+    }
+
+    .breakdown li.total-row {
+      border-top: 2px solid var(--text);
+      padding-top: 9px;
+      margin-top: 4px;
+      font-size: 0.96rem;
+      font-weight: 800;
+    }
+
+    .summary-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .order-meta {
+      margin-top: 10px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .save-status {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .print-only {
+      display: none;
+    }
+
+    @media (max-width: 860px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .summary-card {
+        position: static;
+      }
+    }
+
+    @media (max-width: 560px) {
+      body {
+        padding: 14px 10px 36px;
+      }
+      .card {
+        padding: 15px;
+      }
+      .grid-2,
+      .grid-3,
+      .helper-body,
+      .summary-actions {
+        grid-template-columns: 1fr;
+      }
+      .hero-value {
+        font-size: 1.7rem;
+      }
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+        max-width: 680px;
+        margin: 24px auto;
+        border: 1px solid #d1d5db;
+        border-radius: 12px;
+        padding: 28px;
+        color: #111827;
+      }
+      .quote-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        border-bottom: 2px solid #0f766e;
+        padding-bottom: 14px;
+        margin-bottom: 18px;
+      }
+      .quote-header h2 {
+        margin: 0;
+        font-size: 1.45rem;
+        color: #0f766e;
+      }
+      .quote-meta {
+        font-size: 0.9rem;
+        color: #4b5563;
+        text-align: right;
+      }
+      .quote-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+        font-size: 0.95rem;
+      }
+      .quote-table th,
+      .quote-table td {
+        padding: 10px 8px;
+        border-bottom: 1px solid #e5e7eb;
+        text-align: left;
+      }
+      .quote-table th:last-child,
+      .quote-table td:last-child {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .quote-totals {
+        margin-top: 18px;
+        margin-left: auto;
+        width: 280px;
+        font-size: 0.95rem;
+      }
+      .quote-totals div {
+        display: flex;
+        justify-content: space-between;
+        padding: 5px 0;
+      }
+      .quote-totals .grand {
+        font-size: 1.15rem;
+        font-weight: 800;
+        border-top: 2px solid #111827;
+        margin-top: 6px;
+        padding-top: 8px;
+        color: #0f766e;
+      }
+      .quote-footer {
+        margin-top: 26px;
+        font-size: 0.82rem;
+        color: #6b7280;
+        border-top: 1px solid #e5e7eb;
+        padding-top: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container no-print">
+    <header class="app-header">
+      <div class="title-group">
+        <span class="brand-badge">Mgksoft</span>
+        <h1>3D Baskı Fiyat Hesaplayıcı</h1>
+        <p>Filament, elektrik, amortisman, işçilik, fire, kâr ve KDV hesabı — veriler yalnızca tarayıcında saklanır.</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="resetBtn" class="btn-ghost">Varsayılanlara Sıfırla</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="inputs-stack">
+        <!-- Dosya Sürükle-Bırak Alanı -->
+        <div class="card">
+          <div class="dropzone" id="dropZone" role="button" tabindex="0" aria-label=".gcode veya dilimlenmiş .3mf dosyası yükle">
+            <input type="file" id="slicerFileInput" accept=".gcode,.gco,.g,.3mf" hidden>
+            <div class="dropzone-title">Dilimlenmiş dosyayı buraya sürükle veya tıklayıp seç</div>
+            <div class="dropzone-sub">
+              Bambu Studio / OrcaSlicer: <strong>.gcode</strong> veya <strong>.gcode.3mf</strong> — dosya sunucuya yüklenmez, tarayıcında okunur.
+            </div>
+          </div>
+          <div class="drop-status" id="dropStatus" aria-live="polite"></div>
+        </div>
+
+        <!-- Proje ve Yazıcı -->
+        <div class="card">
+          <h2 class="section-title">
+            Proje ve Yazıcı Profili
+            <span class="section-tag">1 / 4</span>
+          </h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="projectName">Ürün / Proje Adı (opsiyonel)</label>
+              <input type="text" id="projectName" placeholder="Örn. Masaüstü telefon tutucu">
+            </div>
+            <div class="field">
+              <label for="qty">Sipariş Adedi</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="numeric" id="qty" value="1">
+                <span>adet</span>
+              </div>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top: 12px;">
+            <div class="field">
+              <label for="printerPreset">Yazıcı Profili</label>
+              <select id="printerPreset">
+                <option value="bambu-a1">Bambu Lab A1 (95 W örnek)</option>
+                <option value="bambu-a1-mini">Bambu Lab A1 mini (65 W örnek)</option>
+                <option value="bambu-p1s">Bambu Lab P1S / X1C (120 W örnek)</option>
+                <option value="ender3">Ender 3 / Standart FDM (130 W örnek)</option>
+                <option value="custom">Özel (Manuel Giriş)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="wattage">Ortalama Güç Tüketimi</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="wattage" value="95">
+                <span>W</span>
+              </div>
+            </div>
+          </div>
+          <p class="note">Profil değerleri tahmini başlangıç önerileridir; kendi cihazınızın alış fiyatını ve güç tüketimini düzenleyebilirsiniz.</p>
+        </div>
+
+        <!-- Filament ve Süre -->
+        <div class="card">
+          <h2 class="section-title">
+            Filament ve Baskı Süresi
+            <span class="section-tag">2 / 4</span>
+          </h2>
+          <div class="grid-3">
+            <div class="field">
+              <label for="partGrams">Parça Ağırlığı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="partGrams" value="100">
+                <span>g</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="wasteGrams">AMS / Atık Gramajı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="wasteGrams" value="0">
+                <span>g</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="filamentPrice">Filament Kg Fiyatı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="filamentPrice" value="650">
+                <span>TL/kg</span>
+              </div>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-top: 12px;">
+            <div class="field">
+              <label for="printHours">Baskı Süresi (Saat)</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="numeric" id="printHours" value="3">
+                <span>sa</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="printMinutes">Baskı Süresi (Dakika)</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="numeric" id="printMinutes" value="30">
+                <span>dk</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Enerji, Makine ve İşçilik -->
+        <div class="card">
+          <h2 class="section-title">
+            Elektrik, Amortisman ve İşçilik
+            <span class="section-tag">3 / 4</span>
+          </h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="electricRate">Elektrik Birim Fiyatı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="electricRate" value="3,50">
+                <span>TL/kWh</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="maintPerHour">Bakım ve Sarf Gideri</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="maintPerHour" value="2">
+                <span>TL/sa</span>
+              </div>
+              <small>Nozül, yağ, yapıştırıcı vb. ortalama</small>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 12px;">
+            <div class="field">
+              <label for="printerPrice">Yazıcı Alış Fiyatı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="printerPrice" value="22000">
+                <span>TL</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="printerLife">Amortisman Ömrü</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="numeric" id="printerLife" value="3000">
+                <span>saat</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top: 12px;">
+            <div class="field">
+              <label for="laborMinutes">İşçilik Süresi</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="laborMinutes" value="15">
+                <span>dk</span>
+              </div>
+              <small>Hazırlık, destek temizleme, paketleme</small>
+            </div>
+            <div class="field">
+              <label for="laborRate">Saatlik Emek Ücreti</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="laborRate" value="200">
+                <span>TL/sa</span>
+              </div>
+            </div>
+          </div>
+
+          <details class="mini-helper">
+            <summary>Faturadan elektrik birim fiyatı hesapla</summary>
+            <div class="helper-body">
+              <div class="field">
+                <label for="billTotal">Fatura Tutarı (TL)</label>
+                <input type="text" inputmode="decimal" id="billTotal" placeholder="Örn. 1050">
+              </div>
+              <div class="field">
+                <label for="billKwh">Tüketim (kWh)</label>
+                <input type="text" inputmode="decimal" id="billKwh" placeholder="Örn. 300">
+              </div>
+              <button type="button" id="applyBillBtn">Kullan</button>
+            </div>
+          </details>
+        </div>
+
+        <!-- Fire, Kâr, Komisyon ve KDV -->
+        <div class="card">
+          <h2 class="section-title">
+            Fire, Kâr ve Vergiler
+            <span class="section-tag">4 / 4</span>
+          </h2>
+          <div class="grid-2">
+            <div class="field">
+              <label for="failureRate">Fire / Hata Payı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="failureRate" value="5">
+                <span>%</span>
+              </div>
+              <div class="chip-row">
+                <button type="button" class="chip" data-failure="15">Yeni (%15)</button>
+                <button type="button" class="chip" data-failure="8">Orta (%8)</button>
+                <button type="button" class="chip" data-failure="3">Pro (%3)</button>
+              </div>
+              <small>Baskı maliyetine (filament, elektrik, amortisman, bakım) uygulanır.</small>
+            </div>
+            <div class="field">
+              <label for="extraCost">Ek Giderler (Birim)</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="extraCost" value="0">
+                <span>TL</span>
+              </div>
+              <small>Kutu, mıknatıs, vida, boya, kargo vb.</small>
+            </div>
+          </div>
+
+          <div class="grid-3" style="margin-top: 12px;">
+            <div class="field">
+              <label for="profitRate">Kâr Oranı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="profitRate" value="50">
+                <span>%</span>
+              </div>
+              <small>Maliyet üzerine eklenir</small>
+            </div>
+            <div class="field">
+              <label for="vatRate">KDV Oranı</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="vatRate" value="20">
+                <span>%</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="commissionRate">Pazaryeri Komisyonu</label>
+              <div class="input-suffix">
+                <input type="text" inputmode="decimal" id="commissionRate" value="0">
+                <span>%</span>
+              </div>
+              <small>Net ele geçene göre brüte ekler</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sağ Sonuç Özeti -->
+      <aside class="card summary-card">
+        <div class="warn-box" id="commissionWarn">
+          Komisyon oranı %99 ve üzerinde girildiği için hesaplama güvenliği amacıyla %98,99 ile sınırlandırıldı.
+        </div>
+
+        <div class="hero-price">
+          <div class="hero-label" id="heroLabel">Önerilen Satış Fiyatı (KDV Dahil)</div>
+          <div class="hero-value" id="outFinalPrice">0,00 TL</div>
+          <div class="hero-sub">
+            <span id="outUnitMeta">Birim: 0,00 TL</span>
+            <span id="outExVatMeta">KDV Hariç: 0,00 TL</span>
+          </div>
+        </div>
+
+        <div class="profit-box">
+          <div>
+            <div class="label">Tahmini Net Kâr</div>
+            <div style="font-size: 0.74rem; opacity: 0.85;">Maliyet, KDV ve komisyon hariç</div>
+          </div>
+          <div>
+            <div class="value" id="outNetProfit">0,00 TL</div>
+            <div class="sub" id="outProfitUnitSub"></div>
+          </div>
+        </div>
+
+        <div class="bar-wrap">
+          <div class="bar-title">
+            <span>Maliyet Dağılımı</span>
+            <span id="outCostSummary">0,00 TL / adet</span>
+          </div>
+          <div class="stacked-bar" aria-label="Maliyet dağılım grafiği">
+            <div class="seg seg-filament" id="segFilament" style="width: 0%;"></div>
+            <div class="seg seg-electric" id="segElectric" style="width: 0%;"></div>
+            <div class="seg seg-machine" id="segMachine" style="width: 0%;"></div>
+            <div class="seg seg-fire" id="segFire" style="width: 0%;"></div>
+            <div class="seg seg-labor" id="segLabor" style="width: 0%;"></div>
+            <div class="seg seg-extra" id="segExtra" style="width: 0%;"></div>
+          </div>
+          <div class="legend">
+            <span class="legend-item"><span class="dot" style="background: var(--c-filament);"></span>Filament</span>
+            <span class="legend-item"><span class="dot" style="background: var(--c-electric);"></span>Elektrik</span>
+            <span class="legend-item"><span class="dot" style="background: var(--c-machine);"></span>Makine</span>
+            <span class="legend-item"><span class="dot" style="background: var(--c-fire);"></span>Fire</span>
+            <span class="legend-item"><span class="dot" style="background: var(--c-labor);"></span>İşçilik</span>
+            <span class="legend-item"><span class="dot" style="background: var(--c-extra);"></span>Ek</span>
+          </div>
+        </div>
+
+        <ul class="breakdown">
+          <li>
+            <span>Filament <span class="item-sub" id="subFilament"></span></span>
+            <strong id="outFilament">0,00 TL</strong>
+          </li>
+          <li>
+            <span>Elektrik <span class="item-sub" id="subElectric"></span></span>
+            <strong id="outElectric">0,00 TL</strong>
+          </li>
+          <li>
+            <span>Yazıcı Amortismanı <span class="item-sub" id="subDepr"></span></span>
+            <strong id="outDepr">0,00 TL</strong>
+          </li>
+          <li>
+            <span>Bakım ve Sarf</span>
+            <strong id="outMaint">0,00 TL</strong>
+          </li>
+          <li>
+            <span>Fire / Hata Payı <span class="item-sub" id="subFire"></span></span>
+            <strong id="outFire">0,00 TL</strong>
+          </li>
+          <li>
+            <span>İşçilik <span class="item-sub" id="subLabor"></span></span>
+            <strong id="outLabor">0,00 TL</strong>
+          </li>
+          <li id="rowExtra">
+            <span>Ek Giderler</span>
+            <strong id="outExtra">0,00 TL</strong>
+          </li>
+          <li class="divider">
+            <span>Birim Üretim Maliyeti</span>
+            <strong id="outUnitCost">0,00 TL</strong>
+          </li>
+          <li class="muted-row">
+            <span>Kâr <span class="item-sub" id="subProfit"></span></span>
+            <span id="outProfitRow">0,00 TL</span>
+          </li>
+          <li class="muted-row">
+            <span>KDV <span class="item-sub" id="subVat"></span></span>
+            <span id="outVatRow">0,00 TL</span>
+          </li>
+          <li class="muted-row" id="rowCommission">
+            <span>Pazaryeri Komisyonu <span class="item-sub" id="subComm"></span></span>
+            <span id="outCommRow">0,00 TL</span>
+          </li>
+          <li class="total-row">
+            <span id="outTotalLabel">Toplam Satış Fiyatı</span>
+            <span id="outTotalPrice">0,00 TL</span>
+          </li>
+        </ul>
+
+        <div class="summary-actions">
+          <button type="button" class="btn-primary" id="printBtn">Müşteri Teklifi Yazdır</button>
+          <button type="button" id="copyBtn">Özeti Kopyala</button>
+        </div>
+
+        <div class="order-meta" id="outOrderMeta"></div>
+        <div class="save-status" id="saveStatus">Ayarlar tarayıcı hafızasında otomatik saklanır.</div>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <span>© 2026 <strong>Mgksoft</strong></span>
+      <span aria-hidden="true">•</span>
+      <span>İletişim: <a href="mailto:gkoylu@gmail.com">gkoylu@gmail.com</a></span>
+    </footer>
+  </div>
+
+  <!-- Müşteriye Özel Yazdırma / PDF Görünümü (İç maliyetler gizlidir) -->
+  <section class="print-only" id="printQuote">
+    <div class="quote-header">
+      <div>
+        <h2>3D Baskı Fiyat Teklifi</h2>
+        <div style="font-size: 0.9rem; color: #4b5563; margin-top: 4px;">Birim ve toplam sipariş teklifi</div>
+      </div>
+      <div class="quote-meta">
+        <div>Tarih: <strong id="pDate"></strong></div>
+        <div id="pQtyLine"></div>
+      </div>
+    </div>
+
+    <table class="quote-table">
+      <thead>
+        <tr>
+          <th>Ürün / Proje</th>
+          <th>Tahmini Süre</th>
+          <th>Filament</th>
+          <th>Adet</th>
+          <th>Birim Fiyat</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td id="pName"></td>
+          <td id="pTime"></td>
+          <td id="pGrams"></td>
+          <td id="pQty"></td>
+          <td id="pUnitGross"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="quote-totals">
+      <div><span>Ara Toplam (KDV Hariç):</span><strong id="pSubExVat"></strong></div>
+      <div><span id="pVatLabel">KDV:</span><strong id="pVatVal"></strong></div>
+      <div class="grand"><span>Genel Toplam:</span><span id="pGrandTotal"></span></div>
+    </div>
+
+    <div class="quote-footer">
+      Bu fiyat teklifi bilgilendirme amaçlıdır. Baskı süresi ve tutar, nihai dosya ve renk tercihlerine göre güncellenebilir.
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "print3d_price_calc_v1";
+
+      const PRESETS = {
+        "bambu-a1": { wattage: "95", printerPrice: "22000", printerLife: "3000", maintPerHour: "2" },
+        "bambu-a1-mini": { wattage: "65", printerPrice: "13500", printerLife: "3000", maintPerHour: "1,5" },
+        "bambu-p1s": { wattage: "120", printerPrice: "38000", printerLife: "4000", maintPerHour: "3" },
+        "ender3": { wattage: "130", printerPrice: "10000", printerLife: "2500", maintPerHour: "2,5" }
+      };
+
+      const DEFAULTS = {
+        projectName: "",
+        qty: "1",
+        printerPreset: "bambu-a1",
+        wattage: "95",
+        partGrams: "100",
+        wasteGrams: "0",
+        filamentPrice: "650",
+        printHours: "3",
+        printMinutes: "30",
+        electricRate: "3,50",
+        maintPerHour: "2",
+        printerPrice: "22000",
+        printerLife: "3000",
+        laborMinutes: "15",
+        laborRate: "200",
+        failureRate: "5",
+        extraCost: "0",
+        profitRate: "50",
+        vatRate: "20",
+        commissionRate: "0"
+      };
+
+      const FIELD_IDS = Object.keys(DEFAULTS);
+      const els = {};
+      FIELD_IDS.forEach(function (id) {
+        els[id] = document.getElementById(id);
+      });
+
+      const ui = {
+        commissionWarn: document.getElementById("commissionWarn"),
+        heroLabel: document.getElementById("heroLabel"),
+        outFinalPrice: document.getElementById("outFinalPrice"),
+        outUnitMeta: document.getElementById("outUnitMeta"),
+        outExVatMeta: document.getElementById("outExVatMeta"),
+        outNetProfit: document.getElementById("outNetProfit"),
+        outProfitUnitSub: document.getElementById("outProfitUnitSub"),
+        outCostSummary: document.getElementById("outCostSummary"),
+        segFilament: document.getElementById("segFilament"),
+        segElectric: document.getElementById("segElectric"),
+        segMachine: document.getElementById("segMachine"),
+        segFire: document.getElementById("segFire"),
+        segLabor: document.getElementById("segLabor"),
+        segExtra: document.getElementById("segExtra"),
+        subFilament: document.getElementById("subFilament"),
+        outFilament: document.getElementById("outFilament"),
+        subElectric: document.getElementById("subElectric"),
+        outElectric: document.getElementById("outElectric"),
+        subDepr: document.getElementById("subDepr"),
+        outDepr: document.getElementById("outDepr"),
+        outMaint: document.getElementById("outMaint"),
+        subFire: document.getElementById("subFire"),
+        outFire: document.getElementById("outFire"),
+        subLabor: document.getElementById("subLabor"),
+        outLabor: document.getElementById("outLabor"),
+        rowExtra: document.getElementById("rowExtra"),
+        outExtra: document.getElementById("outExtra"),
+        outUnitCost: document.getElementById("outUnitCost"),
+        subProfit: document.getElementById("subProfit"),
+        outProfitRow: document.getElementById("outProfitRow"),
+        subVat: document.getElementById("subVat"),
+        outVatRow: document.getElementById("outVatRow"),
+        rowCommission: document.getElementById("rowCommission"),
+        subComm: document.getElementById("subComm"),
+        outCommRow: document.getElementById("outCommRow"),
+        outTotalLabel: document.getElementById("outTotalLabel"),
+        outTotalPrice: document.getElementById("outTotalPrice"),
+        outOrderMeta: document.getElementById("outOrderMeta"),
+        saveStatus: document.getElementById("saveStatus"),
+        resetBtn: document.getElementById("resetBtn"),
+        printBtn: document.getElementById("printBtn"),
+        copyBtn: document.getElementById("copyBtn"),
+        billTotal: document.getElementById("billTotal"),
+        billKwh: document.getElementById("billKwh"),
+        applyBillBtn: document.getElementById("applyBillBtn"),
+        pDate: document.getElementById("pDate"),
+        pQtyLine: document.getElementById("pQtyLine"),
+        pName: document.getElementById("pName"),
+        pTime: document.getElementById("pTime"),
+        pGrams: document.getElementById("pGrams"),
+        pQty: document.getElementById("pQty"),
+        pUnitGross: document.getElementById("pUnitGross"),
+        pSubExVat: document.getElementById("pSubExVat"),
+        pVatLabel: document.getElementById("pVatLabel"),
+        pVatVal: document.getElementById("pVatVal"),
+        pGrandTotal: document.getElementById("pGrandTotal")
+      };
+
+      const tlFormatter = new Intl.NumberFormat("tr-TR", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+
+      const numFormatter = new Intl.NumberFormat("tr-TR", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+      });
+
+      function formatTL(val) {
+        const safe = Number.isFinite(val) ? val : 0;
+        return tlFormatter.format(safe) + " TL";
+      }
+
+      function formatNum(val) {
+        const safe = Number.isFinite(val) ? val : 0;
+        return numFormatter.format(safe);
+      }
+
+      function parseNum(value) {
+        if (typeof value === "number") {
+          return Number.isFinite(value) && value > 0 ? value : 0;
+        }
+        let s = String(value || "").trim().replace(/\s+/g, "").replace(/₺|TL/gi, "");
+        if (!s) return 0;
+
+        const lastComma = s.lastIndexOf(",");
+        const lastDot = s.lastIndexOf(".");
+
+        if (lastComma !== -1 && lastDot !== -1) {
+          if (lastComma > lastDot) {
+            s = s.replace(/\./g, "").replace(",", ".");
+          } else {
+            s = s.replace(/,/g, "");
+          }
+        } else if (lastComma !== -1) {
+          const parts = s.split(",");
+          if (parts.length > 2) {
+            const dec = parts.pop();
+            s = parts.join("") + "." + dec;
+          } else {
+            s = s.replace(",", ".");
+          }
+        } else if (lastDot !== -1) {
+          const parts = s.split(".");
+          if (parts.length > 2) {
+            const dec = parts.pop();
+            s = parts.join("") + "." + dec;
+          }
+        }
+
+        s = s.replace(/[^0-9.\-]/g, "");
+        const n = parseFloat(s);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+      }
+
+      function formatDuration(totalMinutes) {
+        const mins = Math.max(0, Math.round(totalMinutes));
+        const h = Math.floor(mins / 60);
+        const m = mins % 60;
+        if (h === 0) return m + " dk";
+        if (m === 0) return h + " sa";
+        return h + " sa " + m + " dk";
+      }
+
+      function saveState() {
+        try {
+          const data = {};
+          FIELD_IDS.forEach(function (id) {
+            data[id] = els[id].value;
+          });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+          ui.saveStatus.textContent = "Değişiklikler tarayıcı hafızasına kaydedildi.";
+        } catch (err) {
+          ui.saveStatus.textContent = "Tarayıcı depolama alanı kullanılamıyor (oturumluk çalışıyor).";
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (!data || typeof data !== "object") return;
+          FIELD_IDS.forEach(function (id) {
+            if (Object.prototype.hasOwnProperty.call(data, id) && typeof data[id] === "string") {
+              els[id].value = data[id];
+            }
+          });
+        } catch (err) {
+          // Varsayılan değerlerle devam et
+        }
+      }
+
+      let lastSummaryText = "";
+
+      function calculate() {
+        const projectName = els.projectName.value.trim() || "3D Baskı Siparişi";
+        const qtyRaw = Math.floor(parseNum(els.qty.value));
+        const qty = qtyRaw >= 1 ? qtyRaw : 1;
+
+        const wattage = parseNum(els.wattage.value);
+        const partGrams = parseNum(els.partGrams.value);
+        const wasteGrams = parseNum(els.wasteGrams.value);
+        const totalGrams = partGrams + wasteGrams;
+        const filamentPrice = parseNum(els.filamentPrice.value);
+
+        const printHoursInput = parseNum(els.printHours.value);
+        const printMinutesInput = parseNum(els.printMinutes.value);
+        const totalPrintMinutes = printHoursInput * 60 + printMinutesInput;
+        const totalPrintHours = totalPrintMinutes / 60;
+
+        const electricRate = parseNum(els.electricRate.value);
+        const maintPerHour = parseNum(els.maintPerHour.value);
+        const printerPrice = parseNum(els.printerPrice.value);
+        const printerLife = parseNum(els.printerLife.value);
+
+        const laborMinutes = parseNum(els.laborMinutes.value);
+        const laborRate = parseNum(els.laborRate.value);
+        const failureRate = parseNum(els.failureRate.value);
+        const extraCost = parseNum(els.extraCost.value);
+
+        const profitRate = parseNum(els.profitRate.value);
+        const vatRate = parseNum(els.vatRate.value);
+        const rawCommissionRate = parseNum(els.commissionRate.value);
+        const commissionCapped = rawCommissionRate >= 99;
+        const commissionRate = commissionCapped ? 98.99 : rawCommissionRate;
+
+        ui.commissionWarn.style.display = commissionCapped ? "block" : "none";
+
+        const filamentCost = (totalGrams / 1000) * filamentPrice;
+        const kwhUsed = (wattage / 1000) * totalPrintHours;
+        const electricCost = kwhUsed * electricRate;
+        const hourlyDepr = printerLife > 0 ? printerPrice / printerLife : 0;
+        const deprCost = hourlyDepr * totalPrintHours;
+        const maintCost = maintPerHour * totalPrintHours;
+
+        const printBaseCost = filamentCost + electricCost + deprCost + maintCost;
+        const fireCost = printBaseCost * (failureRate / 100);
+        const laborCost = (laborMinutes / 60) * laborRate;
+
+        const unitCost = printBaseCost + fireCost + laborCost + extraCost;
+
+        const profitUnit = unitCost * (profitRate / 100);
+        const netExVatUnit = unitCost + profitUnit;
+        const vatUnit = netExVatUnit * (vatRate / 100);
+        const grossBeforeCommUnit = netExVatUnit + vatUnit;
+
+        const finalUnitPrice = commissionRate > 0
+          ? grossBeforeCommUnit / (1 - commissionRate / 100)
+          : grossBeforeCommUnit;
+        const commUnit = finalUnitPrice - grossBeforeCommUnit;
+
+        const totalOrderPrice = finalUnitPrice * qty;
+        const totalOrderProfit = profitUnit * qty;
+
+        const quoteExVatTotal = vatRate > 0
+          ? totalOrderPrice / (1 + vatRate / 100)
+          : totalOrderPrice;
+        const quoteVatTotal = totalOrderPrice - quoteExVatTotal;
+
+        ui.heroLabel.textContent = qty > 1
+          ? "Önerilen Toplam Fiyat (" + qty + " adet, KDV dahil)"
+          : "Önerilen Satış Fiyatı (KDV dahil)";
+        ui.outFinalPrice.textContent = formatTL(qty > 1 ? totalOrderPrice : finalUnitPrice);
+        ui.outUnitMeta.textContent = "Birim: " + formatTL(finalUnitPrice);
+        ui.outExVatMeta.textContent = "KDV Hariç: " + formatTL(quoteExVatTotal);
+
+        ui.outNetProfit.textContent = formatTL(totalOrderProfit);
+        ui.outProfitUnitSub.textContent = qty > 1
+          ? formatTL(profitUnit) + " / adet"
+          : (profitRate > 0 ? "%" + formatNum(profitRate) + " kâr oranı" : "");
+
+        ui.outCostSummary.textContent = formatTL(unitCost) + " / adet";
+
+        if (unitCost > 0) {
+          const machineCost = deprCost + maintCost;
+          ui.segFilament.style.width = ((filamentCost / unitCost) * 100).toFixed(2) + "%";
+          ui.segElectric.style.width = ((electricCost / unitCost) * 100).toFixed(2) + "%";
+          ui.segMachine.style.width = ((machineCost / unitCost) * 100).toFixed(2) + "%";
+          ui.segFire.style.width = ((fireCost / unitCost) * 100).toFixed(2) + "%";
+          ui.segLabor.style.width = ((laborCost / unitCost) * 100).toFixed(2) + "%";
+          ui.segExtra.style.width = ((extraCost / unitCost) * 100).toFixed(2) + "%";
+        } else {
+          ui.segFilament.style.width = "0%";
+          ui.segElectric.style.width = "0%";
+          ui.segMachine.style.width = "0%";
+          ui.segFire.style.width = "0%";
+          ui.segLabor.style.width = "0%";
+          ui.segExtra.style.width = "0%";
+        }
+
+        ui.subFilament.textContent = "(" + formatNum(totalGrams) + " g)";
+        ui.outFilament.textContent = formatTL(filamentCost);
+
+        ui.subElectric.textContent = "(" + kwhUsed.toFixed(2).replace(".", ",") + " kWh)";
+        ui.outElectric.textContent = formatTL(electricCost);
+
+        ui.subDepr.textContent = "(" + formatTL(hourlyDepr) + "/sa)";
+        ui.outDepr.textContent = formatTL(deprCost);
+
+        ui.outMaint.textContent = formatTL(maintCost);
+
+        ui.subFire.textContent = "(%" + formatNum(failureRate) + ")";
+        ui.outFire.textContent = formatTL(fireCost);
+
+        ui.subLabor.textContent = "(" + formatNum(laborMinutes) + " dk)";
+        ui.outLabor.textContent = formatTL(laborCost);
+
+        ui.outExtra.textContent = formatTL(extraCost);
+        ui.rowExtra.style.opacity = extraCost > 0 ? "1" : "0.55";
+
+        ui.outUnitCost.textContent = formatTL(unitCost);
+
+        ui.subProfit.textContent = "(%" + formatNum(profitRate) + ")";
+        ui.outProfitRow.textContent = formatTL(profitUnit);
+
+        ui.subVat.textContent = "(%" + formatNum(vatRate) + ")";
+        ui.outVatRow.textContent = formatTL(vatUnit);
+
+        ui.subComm.textContent = "(%" + formatNum(commissionRate) + ")";
+        ui.outCommRow.textContent = formatTL(commUnit);
+        ui.rowCommission.style.display = commissionRate > 0 ? "flex" : "none";
+
+        ui.outTotalLabel.textContent = qty > 1
+          ? "Toplam Satış Fiyatı (" + qty + " adet)"
+          : "Birim Satış Fiyatı (KDV Dahil)";
+        ui.outTotalPrice.textContent = formatTL(totalOrderPrice);
+
+        const totalTimeAll = totalPrintMinutes * qty;
+        const totalGramsAll = totalGrams * qty;
+        ui.outOrderMeta.textContent =
+          "Toplam filament: " + formatNum(totalGramsAll) + " g  •  Toplam baskı süresi: " + formatDuration(totalTimeAll);
+
+        const todayStr = new Date().toLocaleDateString("tr-TR");
+        ui.pDate.textContent = todayStr;
+        ui.pQtyLine.textContent = "Sipariş: " + qty + " adet";
+        ui.pName.textContent = projectName;
+        ui.pTime.textContent = formatDuration(totalTimeAll);
+        ui.pGrams.textContent = formatNum(totalGramsAll) + " g";
+        ui.pQty.textContent = String(qty);
+        ui.pUnitGross.textContent = formatTL(finalUnitPrice);
+        ui.pSubExVat.textContent = formatTL(quoteExVatTotal);
+        ui.pVatLabel.textContent = "KDV (%" + formatNum(vatRate) + "):";
+        ui.pVatVal.textContent = formatTL(quoteVatTotal);
+        ui.pGrandTotal.textContent = formatTL(totalOrderPrice);
+
+        lastSummaryText = [
+          "3D Baskı Fiyat Teklifi",
+          "Tarih: " + todayStr,
+          "Ürün: " + projectName,
+          "Adet: " + qty,
+          "Tahmini Baskı Süresi: " + formatDuration(totalTimeAll),
+          "Toplam Filament: " + formatNum(totalGramsAll) + " g",
+          "Birim Fiyat (KDV dahil): " + formatTL(finalUnitPrice),
+          "Toplam Tutar: " + formatTL(totalOrderPrice)
+        ].join("\n");
+      }
+
+      els.printerPreset.addEventListener("change", function () {
+        const preset = PRESETS[els.printerPreset.value];
+        if (preset) {
+          els.wattage.value = preset.wattage;
+          els.printerPrice.value = preset.printerPrice;
+          els.printerLife.value = preset.printerLife;
+          els.maintPerHour.value = preset.maintPerHour;
+        }
+        saveState();
+        calculate();
+      });
+
+      ["wattage", "printerPrice", "printerLife", "maintPerHour"].forEach(function (id) {
+        els[id].addEventListener("input", function () {
+          if (els.printerPreset.value !== "custom") {
+            els.printerPreset.value = "custom";
+          }
+        });
+      });
+
+      FIELD_IDS.forEach(function (id) {
+        if (id === "printerPreset") return;
+        els[id].addEventListener("input", function () {
+          saveState();
+          calculate();
+        });
+      });
+
+      document.querySelectorAll("[data-failure]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          els.failureRate.value = btn.getAttribute("data-failure");
+          saveState();
+          calculate();
+        });
+      });
+
+      ui.applyBillBtn.addEventListener("click", function () {
+        const total = parseNum(ui.billTotal.value);
+        const kwh = parseNum(ui.billKwh.value);
+        if (total > 0 && kwh > 0) {
+          const rate = total / kwh;
+          els.electricRate.value = rate.toFixed(2).replace(".", ",");
+          saveState();
+          calculate();
+        }
+      });
+
+      ui.resetBtn.addEventListener("click", function () {
+        FIELD_IDS.forEach(function (id) {
+          els[id].value = DEFAULTS[id];
+        });
+        ui.billTotal.value = "";
+        ui.billKwh.value = "";
+        dropStatus.className = "drop-status";
+        dropStatus.textContent = "";
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch (err) {
+          // Yoksay
+        }
+        ui.saveStatus.textContent = "Varsayılan değerler geri yüklendi.";
+        calculate();
+      });
+
+      ui.printBtn.addEventListener("click", function () {
+        window.print();
+      });
+
+      ui.copyBtn.addEventListener("click", function () {
+        function showCopied() {
+          const orig = ui.copyBtn.textContent;
+          ui.copyBtn.textContent = "Kopyalandı!";
+          setTimeout(function () {
+            ui.copyBtn.textContent = orig;
+          }, 1600);
+        }
+
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(lastSummaryText).then(showCopied).catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+
+        function fallbackCopy() {
+          const ta = document.createElement("textarea");
+          ta.value = lastSummaryText;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          try {
+            document.execCommand("copy");
+            showCopied();
+          } catch (err) {
+            // Sessizce geç
+          }
+          document.body.removeChild(ta);
+        }
+      });
+
+      // --- Dilimleyici (.gcode / .3mf) Sürükle-Bırak Okuyucu ---
+      const dropZone = document.getElementById("dropZone");
+      const slicerFileInput = document.getElementById("slicerFileInput");
+      const dropStatus = document.getElementById("dropStatus");
+
+      function setDropStatus(type, msg) {
+        dropStatus.className = "drop-status " + type;
+        dropStatus.textContent = msg;
+      }
+
+      function cleanFileTitle(name) {
+        return String(name || "")
+          .replace(/\.gcode\.3mf$/i, "")
+          .replace(/\.(gcode|gco|g|3mf)$/i, "")
+          .replace(/[_]+/g, " ")
+          .trim();
+      }
+
+      function toTrDecimal(num) {
+        return Number(num.toFixed(2)).toString().replace(".", ",");
+      }
+
+      function matchPrinterPreset(modelText) {
+        const m = String(modelText || "").toLowerCase();
+        if (!m) return null;
+        if (/\ba1[\s_-]*mini\b/.test(m)) return "bambu-a1-mini";
+        if (/\ba1\b/.test(m)) return "bambu-a1";
+        if (/\b(p1s|p1p|x1c|x1[\s_-]*carbon|x1e)\b/.test(m)) return "bambu-p1s";
+        if (/\bender/.test(m)) return "ender3";
+        return null;
+      }
+
+      function parseTimeToSeconds(raw) {
+        if (!raw) return 0;
+        let found = false;
+        let total = 0;
+        const d = raw.match(/(\d+)\s*d\b/i);
+        const h = raw.match(/(\d+)\s*h\b/i);
+        const m = raw.match(/(\d+)\s*m(?!m)\b/i);
+        const s = raw.match(/(\d+)\s*s\b/i);
+        if (d) { total += parseInt(d[1], 10) * 86400; found = true; }
+        if (h) { total += parseInt(h[1], 10) * 3600; found = true; }
+        if (m) { total += parseInt(m[1], 10) * 60; found = true; }
+        if (s) { total += parseInt(s[1], 10); found = true; }
+        return found ? total : 0;
+      }
+
+      function parseGcodeMetadata(text) {
+        let seconds = 0;
+        let grams = 0;
+        let filamentCount = 0;
+        const filamentTypes = [];
+
+        const timePatterns = [
+          /;\s*total estimated time\s*[:=]\s*([^\r\n;]+)/i,
+          /;\s*estimated printing time(?:\s*\([^)]*\))?\s*[:=]\s*([^\r\n;]+)/i,
+          /;\s*model printing time\s*[:=]\s*([^\r\n;]+)/i
+        ];
+        for (const re of timePatterns) {
+          const match = text.match(re);
+          if (match) {
+            const sec = parseTimeToSeconds(match[1]);
+            if (sec > 0) {
+              seconds = sec;
+              break;
+            }
+          }
+        }
+
+        const listMatch = text.match(/^;\s*filament used \[g\]\s*[:=]\s*([^\r\n]+)/mi);
+        let sumFromList = 0;
+        if (listMatch) {
+          const vals = listMatch[1]
+            .split(/[,;]/)
+            .map(parseNum)
+            .filter(function (v) { return v > 0; });
+          filamentCount = vals.length;
+          sumFromList = vals.reduce(function (a, b) { return a + b; }, 0);
+        }
+
+        const totalGramsMatch =
+          text.match(/;\s*total filament weight \[g\]\s*[:=]\s*([0-9.,]+)/i) ||
+          text.match(/;\s*total filament used \[g\]\s*[:=]\s*([0-9.,]+)/i);
+
+        if (totalGramsMatch) {
+          grams = parseNum(totalGramsMatch[1]);
+        } else if (sumFromList > 0) {
+          grams = sumFromList;
+        }
+
+        const printerMatch =
+          text.match(/;\s*printer_model\s*[:=]\s*([^\r\n]+)/i) ||
+          text.match(/;\s*printer_settings_id\s*[:=]\s*([^\r\n]+)/i);
+        const typeMatch = text.match(/;\s*filament_type\s*[:=]\s*([^\r\n]+)/i);
+        if (typeMatch) {
+          typeMatch[1].split(/[;,]/).forEach(function (t) {
+            const clean = t.trim();
+            if (clean && filamentTypes.indexOf(clean) === -1) filamentTypes.push(clean);
+          });
+        }
+
+        return {
+          grams: grams,
+          seconds: seconds,
+          filamentCount: filamentCount,
+          filamentTypes: filamentTypes,
+          printerModel: printerMatch ? printerMatch[1].trim() : "",
+          plateCount: 1
+        };
+      }
+
+      function listZipEntries(buffer) {
+        const view = new DataView(buffer);
+        const bytes = new Uint8Array(buffer);
+        const decoder = new TextDecoder("utf-8");
+
+        let eocdPos = -1;
+        const minPos = Math.max(0, buffer.byteLength - 65557);
+        for (let i = buffer.byteLength - 22; i >= minPos; i--) {
+          if (view.getUint32(i, true) === 0x06054b50) {
+            eocdPos = i;
+            break;
+          }
+        }
+        if (eocdPos === -1) {
+          throw new Error("Geçerli bir 3MF (ZIP) arşivi değil.");
+        }
+
+        const entryCount = view.getUint16(eocdPos + 10, true);
+        const cdOffset = view.getUint32(eocdPos + 16, true);
+        if (cdOffset === 0xffffffff || entryCount === 0xffff) {
+          throw new Error("ZIP64 biçimindeki çok büyük arşivler desteklenmiyor.");
+        }
+
+        const entries = [];
+        let p = cdOffset;
+        for (let idx = 0; idx < entryCount && p + 46 <= buffer.byteLength; idx++) {
+          if (view.getUint32(p, true) !== 0x02014b50) break;
+          const method = view.getUint16(p + 10, true);
+          const compSize = view.getUint32(p + 20, true);
+          const nameLen = view.getUint16(p + 28, true);
+          const extraLen = view.getUint16(p + 30, true);
+          const commentLen = view.getUint16(p + 32, true);
+          const localOffset = view.getUint32(p + 42, true);
+
+          if (p + 46 + nameLen > buffer.byteLength) break;
+          const name = decoder.decode(bytes.subarray(p + 46, p + 46 + nameLen));
+          entries.push({
+            name: name.replace(/\\/g, "/"),
+            method: method,
+            compSize: compSize,
+            localOffset: localOffset
+          });
+          p += 46 + nameLen + extraLen + commentLen;
+        }
+        return entries;
+      }
+
+      async function readZipEntryText(buffer, entry) {
+        if (entry.compSize === 0xffffffff || entry.localOffset === 0xffffffff) {
+          throw new Error("ZIP64 girdisi okunamadı.");
+        }
+        const view = new DataView(buffer);
+        const bytes = new Uint8Array(buffer);
+        if (entry.localOffset + 30 > buffer.byteLength || view.getUint32(entry.localOffset, true) !== 0x04034b50) {
+          throw new Error("Arşiv içi dosya başlığı bozuk.");
+        }
+
+        const localNameLen = view.getUint16(entry.localOffset + 26, true);
+        const localExtraLen = view.getUint16(entry.localOffset + 28, true);
+        const start = entry.localOffset + 30 + localNameLen + localExtraLen;
+        const end = start + entry.compSize;
+        if (end > buffer.byteLength) {
+          throw new Error("Arşiv içeriği eksik görünüyor.");
+        }
+
+        const data = bytes.subarray(start, end);
+        if (entry.method === 0) {
+          return new TextDecoder("utf-8").decode(data);
+        }
+        if (entry.method === 8) {
+          if (typeof DecompressionStream === "undefined") {
+            throw new Error("Tarayıcınız DecompressionStream desteklemiyor; güncel Chrome, Edge veya Firefox kullanın.");
+          }
+          const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+          return await new Response(stream).text();
+        }
+        throw new Error("Desteklenmeyen sıkıştırma yöntemi (" + entry.method + ").");
+      }
+
+      function parseSliceInfoXml(xmlText) {
+        const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+        if (doc.querySelector("parsererror")) return null;
+
+        const plates = Array.from(doc.querySelectorAll("plate"));
+        let totalSeconds = 0;
+        let totalGrams = 0;
+        let activePlates = 0;
+        let maxFilamentCount = 0;
+        const filamentTypes = [];
+
+        plates.forEach(function (plate) {
+          let plateSec = 0;
+          let plateWeight = 0;
+          plate.querySelectorAll("metadata").forEach(function (meta) {
+            const key = meta.getAttribute("key");
+            const val = meta.getAttribute("value");
+            if (key === "prediction") plateSec = parseNum(val);
+            if (key === "weight") plateWeight = parseNum(val);
+          });
+
+          let sumUsedG = 0;
+          let plateFilaments = 0;
+          plate.querySelectorAll("filament").forEach(function (fil) {
+            const usedG = parseNum(fil.getAttribute("used_g"));
+            if (usedG > 0) {
+              sumUsedG += usedG;
+              plateFilaments++;
+            }
+            const fType = (fil.getAttribute("type") || "").trim();
+            if (fType && filamentTypes.indexOf(fType) === -1) filamentTypes.push(fType);
+          });
+
+          const chosenWeight = plateWeight > 0 ? plateWeight : sumUsedG;
+          if (plateSec > 0 || chosenWeight > 0) {
+            activePlates++;
+            totalSeconds += plateSec;
+            totalGrams += chosenWeight;
+            if (plateFilaments > maxFilamentCount) maxFilamentCount = plateFilaments;
+          }
+        });
+
+        if (totalSeconds === 0 && totalGrams === 0) return null;
+
+        return {
+          grams: totalGrams,
+          seconds: totalSeconds,
+          filamentCount: maxFilamentCount,
+          filamentTypes: filamentTypes,
+          printerModel: "",
+          plateCount: activePlates
+        };
+      }
+
+      async function readHeadAndTailText(file) {
+        const CHUNK = 65536;
+        if (file.size <= CHUNK * 2) {
+          return await file.text();
+        }
+        const head = await file.slice(0, CHUNK).text();
+        const tail = await file.slice(file.size - CHUNK).text();
+        return head + "\n" + tail;
+      }
+
+      async function handleSlicerFile(file) {
+        if (!file) return;
+        const lowerName = file.name.toLowerCase();
+        const isGcode = /\.(gcode|gco|g)$/.test(lowerName);
+        const is3mf = lowerName.endsWith(".3mf");
+
+        if (!isGcode && !is3mf) {
+          setDropStatus("err", "Desteklenmeyen dosya türü. Bambu Studio veya OrcaSlicer'dan alınan .gcode ya da dilimlenmiş .3mf (.gcode.3mf) dosyası bırakın.");
+          return;
+        }
+
+        setDropStatus("info", "Dosya okunuyor: " + file.name + " ...");
+
+        try {
+          let info = null;
+
+          if (isGcode) {
+            const sampleText = await readHeadAndTailText(file);
+            info = parseGcodeMetadata(sampleText);
+          } else {
+            const buffer = await file.arrayBuffer();
+            const entries = listZipEntries(buffer);
+
+            const sliceEntry = entries.find(function (e) {
+              return e.name.toLowerCase() === "metadata/slice_info.config";
+            });
+            if (sliceEntry) {
+              const xmlText = await readZipEntryText(buffer, sliceEntry);
+              info = parseSliceInfoXml(xmlText);
+            }
+
+            if (!info || (info.grams === 0 && info.seconds === 0)) {
+              const gcodeEntry = entries.find(function (e) {
+                return /^metadata\/.*\.gcode$/i.test(e.name);
+              });
+              if (gcodeEntry) {
+                const gcodeText = await readZipEntryText(buffer, gcodeEntry);
+                const headTail = gcodeText.length > 131072
+                  ? gcodeText.slice(0, 65536) + "\n" + gcodeText.slice(-65536)
+                  : gcodeText;
+                info = parseGcodeMetadata(headTail);
+              }
+            }
+
+            if (!info || (info.grams === 0 && info.seconds === 0)) {
+              setDropStatus(
+                "err",
+                "Bu .3mf dosyasında dilimleme verisi (süre/gramaj) bulunamadı.\n" +
+                "Bambu Studio / OrcaSlicer'da 'Projeyi Kaydet' yerine 'Dilimlenmiş plaka dosyasını dışa aktar' (Export plate sliced file → .gcode.3mf) kullanmalısın."
+              );
+              return;
+            }
+          }
+
+          if (info.grams === 0 && info.seconds === 0) {
+            setDropStatus("err", "Dosya içinde baskı süresi veya filament gramajı yorumu bulunamadı.");
+            return;
+          }
+
+          els.projectName.value = cleanFileTitle(file.name);
+          if (info.grams > 0) {
+            els.partGrams.value = toTrDecimal(info.grams);
+            els.wasteGrams.value = "0";
+          }
+          if (info.seconds > 0) {
+            const totalMins = Math.ceil(info.seconds / 60);
+            els.printHours.value = String(Math.floor(totalMins / 60));
+            els.printMinutes.value = String(totalMins % 60);
+          }
+
+          const matchedPreset = matchPrinterPreset(info.printerModel);
+          if (matchedPreset && els.printerPreset.value !== matchedPreset && PRESETS[matchedPreset]) {
+            els.printerPreset.value = matchedPreset;
+            els.wattage.value = PRESETS[matchedPreset].wattage;
+            els.printerPrice.value = PRESETS[matchedPreset].printerPrice;
+            els.printerLife.value = PRESETS[matchedPreset].printerLife;
+            els.maintPerHour.value = PRESETS[matchedPreset].maintPerHour;
+          }
+
+          saveState();
+          calculate();
+
+          const details = [];
+          if (info.grams > 0) details.push(toTrDecimal(info.grams) + " g filament");
+          if (info.seconds > 0) details.push(formatDuration(Math.ceil(info.seconds / 60)));
+          if (info.filamentCount > 1) details.push(info.filamentCount + " renk/filament");
+          if (info.filamentTypes.length > 0) details.push(info.filamentTypes.join(", "));
+          if (info.plateCount > 1) details.push(info.plateCount + " plaka toplamı");
+          if (info.printerModel) details.push(info.printerModel);
+
+          setDropStatus(
+            "ok",
+            "Okundu: " + file.name + " (" + details.join(" • ") + ")\n" +
+            "Not: Toplam gramaj destek ve kule/geçiş atığını içerdiği için çift sayılmaması adına AMS / Atık alanı 0 olarak ayarlandı."
+          );
+        } catch (err) {
+          setDropStatus("err", "Dosya okunurken hata oluştu: " + (err && err.message ? err.message : "Bilinmeyen hata"));
+        }
+      }
+
+      dropZone.addEventListener("click", function () {
+        slicerFileInput.click();
+      });
+      dropZone.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          slicerFileInput.click();
+        }
+      });
+      slicerFileInput.addEventListener("change", function () {
+        if (slicerFileInput.files && slicerFileInput.files[0]) {
+          handleSlicerFile(slicerFileInput.files[0]);
+          slicerFileInput.value = "";
+        }
+      });
+
+      ["dragenter", "dragover"].forEach(function (evtName) {
+        dropZone.addEventListener(evtName, function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.add("is-dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach(function (evtName) {
+        dropZone.addEventListener(evtName, function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          dropZone.classList.remove("is-dragover");
+        });
+      });
+      dropZone.addEventListener("drop", function (e) {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files[0]) {
+          handleSlicerFile(files[0]);
+        }
+      });
+
+      window.addEventListener("dragover", function (e) { e.preventDefault(); });
+      window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+      // İlk yükleme
+      loadState();
+      calculate();
+    })();
+  </script>
+</body>
+</html>
